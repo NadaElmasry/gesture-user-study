@@ -1,0 +1,31 @@
+{
+  "comment": "Stimulus manifest. Every video is a filename resolved against STUDY_VIDEO_BASE_URL (S3/CloudFront) or, if that is unset, against the local /media folder. All files currently point at generated placeholders — replace them 1:1 with real renders, keeping ids stable. 'video' must contain the speech audio; 'video_muted' must have NO audio track (used for the human-likeness block).",
+  "styles": ["happy", "sad", "angry", "old"],
+  "systems": ["ours", "zeroeggs", "baseline"],
+  "clips": [
+    { "id": "happy_ours",     "style": "happy", "system": "ours",     "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "happy_zeroeggs", "style": "happy", "system": "zeroeggs", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "happy_baseline", "style": "happy", "system": "baseline", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "sad_ours",       "style": "sad",   "system": "ours",     "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "sad_zeroeggs",   "style": "sad",   "system": "zeroeggs", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "sad_baseline",   "style": "sad",   "system": "baseline", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "angry_ours",     "style": "angry", "system": "ours",     "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "angry_zeroeggs", "style": "angry", "system": "zeroeggs", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "angry_baseline", "style": "angry", "system": "baseline", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "old_ours",       "style": "old",   "system": "ours",     "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "old_zeroeggs",   "style": "old",   "system": "zeroeggs", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" },
+    { "id": "old_baseline",   "style": "old",   "system": "baseline", "video": "placeholder_speech.mp4", "video_muted": "placeholder_muted.mp4" }
+  ],
+  "references": {
+    "happy": "placeholder_reference.mp4",
+    "sad": "placeholder_reference.mp4",
+    "angry": "placeholder_reference.mp4",
+    "old": "placeholder_reference.mp4"
+  },
+  "attention": {
+    "broken_clip": { "id": "attn_broken", "video_muted": "placeholder_broken.mp4" },
+    "instructed": { "id": "attn_instructed", "video": "placeholder_speech.mp4" }
+  },
+  "setup_check_video": "placeholder_speech.mp4",
+  "practice_video": "placeholder_speech.mp4"
+}
