@@ -1,0 +1,26 @@
+# Base compose file: run the whole app locally with one command.
+#   docker compose up --build
+# Then open http://localhost:8000 — the backend serves the API, the built
+# frontend, and the placeholder videos (or real ones once you set
+# STUDY_VIDEO_BASE_URL to an S3/CloudFront URL in .env).
+#
+# The app port is bound to 127.0.0.1 only. Locally that's invisible (you
+# still reach it at localhost:8000); on a VM it means the plain-HTTP port is
+# never reachable from the internet even before you add a firewall rule.
+# For a public deploy on a VM (AWS EC2, an Azure VM, anywhere), layer
+# docker-compose.prod.yml on top — see README.md.
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      STUDY_ADMIN_TOKEN: ${STUDY_ADMIN_TOKEN:-change-me}
+      STUDY_CORS_ORIGINS: ${STUDY_CORS_ORIGINS:-http://localhost:8000}
+      STUDY_VIDEO_BASE_URL: ${STUDY_VIDEO_BASE_URL:-}
+    volumes:
+      - study_data:/data
+    restart: unless-stopped
+
+volumes:
+  study_data:

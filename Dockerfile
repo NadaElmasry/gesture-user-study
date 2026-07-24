@@ -22,4 +22,6 @@ ENV STUDY_MEDIA_DIR=/app/backend/media
 
 VOLUME ["/data"]
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form (not exec form) so ${PORT} expands - needed for PaaS hosts that
+# assign a port at runtime. Defaults to 8000 for local/VM/docker-compose use.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}

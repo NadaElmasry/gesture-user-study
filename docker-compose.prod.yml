@@ -1,0 +1,27 @@
+# Production overlay: adds a Caddy reverse proxy in front of the app for
+# free, automatic HTTPS (Let's Encrypt). Use on any VM with a domain pointed
+# at it — identical whether that VM is AWS EC2, an Azure VM, Lightsail,
+# DigitalOcean, or bare metal. Caddy reaches the app over the internal
+# compose network regardless of the app's (loopback-only) host port binding.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Edit Caddyfile with your real domain first. Ports 80/443 must be open in
+# the VM's security group / NSG / firewall.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

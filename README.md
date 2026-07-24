@@ -26,7 +26,21 @@ time-on-trial is logged. Condition identity (style/system/position) never leaves
 the server — the browser gets a sanitized playlist; the mapping is re-joined at
 export time.
 
-## Running locally (dev)
+## Running it locally
+
+**Easiest — Docker Compose (recommended for anyone just cloning this repo):**
+
+```powershell
+docker compose up --build
+```
+
+Open http://localhost:8000 — this builds the frontend, starts the backend, and
+serves the whole app including the placeholder videos, no other setup needed.
+Responses persist in a Docker-managed volume across restarts. To change the
+admin token or other settings, copy `.env.example` to `.env` first — Compose
+reads it automatically.
+
+**Without Docker (dev mode with hot reload):**
 
 ```powershell
 # backend (needs fastapi + uvicorn; see requirements.txt)
@@ -39,8 +53,8 @@ npm install
 npm run dev     # http://localhost:5173
 ```
 
-Single-process mode: `npm run build`, then just run uvicorn — the backend serves
-`frontend/dist` at `/` and placeholder videos at `/media`.
+Single-process mode without Docker: `npm run build` in `frontend/`, then just
+run uvicorn — it serves `frontend/dist` at `/` and placeholder videos at `/media`.
 
 ## Replacing the placeholders
 
@@ -73,6 +87,10 @@ Single-process mode: `npm run build`, then just run uvicorn — the backend serv
 | `STUDY_VIDEO_BASE_URL` | *(empty → /media)* | S3/CloudFront base URL for stimuli |
 | `STUDY_DB_PATH` | `backend/study.db` | SQLite file |
 | `STUDY_CORS_ORIGINS` | localhost:5173 | comma-separated origins |
+| `APP_PORT` | `8000` | host port for local `docker compose up` (ignored in prod — only Caddy is exposed) |
+
+All of these can be set via `.env` (copy from `.env.example`) when using
+Docker Compose, or as real environment variables otherwise.
 
 ## Getting the data out
 
@@ -92,59 +110,73 @@ Send participants to `https://<site>/?PROLIFIC_PID={{%PROLIFIC_PID%}}` — the P
 is stored with the session; the completion code shown at debrief is
 deterministic per session (`sha256("study:"+session_id)[:8]`).
 
-## Deployment
+## Deploying publicly (AWS, Azure, or any other VM)
 
 The app is one Docker image (`Dockerfile` at the repo root, multi-stage:
-builds the frontend, then copies `dist/` into the Python image). One
-container running it behind HTTPS is the whole deployment — it serves the
-API, the built frontend, and (until S3 is wired up) local media, all from a
-single `uvicorn` process. Verified locally with `docker build` + `docker run`.
+builds the frontend, then copies `dist/` into the Python image). Deployment
+is the same recipe on **any** Linux VM — an AWS EC2 instance, an Azure VM, a
+Lightsail/DigitalOcean box, whatever you already have access to — because the
+only things that differ between clouds are how you click "create a VM" and
+"open a port." Everything after that is identical. Verified locally with
+`docker build`/`docker compose up` end to end, including that responses
+survive a container restart.
 
-Note: `.dockerignore` excludes `backend/media/*.mp4` on purpose, so
-placeholder/test footage never ends up baked into a shipped image. Once real
-clips are on S3 (`STUDY_VIDEO_BASE_URL` set), the image never needs local
-video at all. If you want to smoke-test a deploy *before* S3 is set up,
-temporarily comment out that line in `.dockerignore` so the placeholders get
-copied in.
+**1. Get a small Linux VM** (Ubuntu 22.04+, 1 vCPU / 512MB–1GB RAM is enough
+— this app does almost no computation, it's SQLite I/O and static file
+serving):
 
-### Recommended: Fly.io
+- *AWS*: EC2 → Launch instance → `t3.micro` (free-tier eligible) → Ubuntu →
+  in the security group, allow inbound TCP 22, 80, 443.
+- *Azure*: Portal → Create a resource → Ubuntu Server VM → `B1s` size → in
+  Networking, allow inbound 22, 80, 443 in the NSG.
 
-Fly gives you HTTPS, a persistent volume for `study.db` (so the container can
-restart without losing responses), and a free-tier machine that's plenty for
-a few hundred participants.
+Point your domain's DNS A record at the VM's public IP (Caddy, below, needs a
+real domain to get a free TLS certificate — it won't issue one for a bare IP).
 
-```powershell
-# one-time
-iwr https://fly.io/install.ps1 -useb | iex
-fly auth login
-fly launch --no-deploy          # detects the Dockerfile, edit fly.toml's `app` name to something unique
-fly volumes create study_data --size 1 --region yyz   # match fly.toml's primary_region
-fly secrets set STUDY_ADMIN_TOKEN=<a-real-random-token>
+**2. On the VM**, install Docker and clone the repo:
 
-# every deploy
-fly deploy
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER && newgrp docker
+git clone <your-repo-url> user_study && cd user_study
 ```
 
-Your site is then live at `https://<app-name>.fly.dev`. Update
-`STUDY_CORS_ORIGINS` in `fly.toml` (or via `fly secrets set`) to match that
-URL once you know it, then redeploy. Send Prolific participants to
-`https://<app-name>.fly.dev/?PROLIFIC_PID={{%PROLIFIC_PID%}}`.
+**3. Configure and start it:**
 
-### Alternative: any VM / Render / Railway
+```bash
+cp .env.example .env
+nano .env                       # set STUDY_ADMIN_TOKEN and STUDY_CORS_ORIGINS=https://your-domain
+nano Caddyfile                  # replace the placeholder with your real domain
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
 
-Anything that can run a Dockerfile and mount a persistent volume at `/data`
-works the same way: build the image, run it with `STUDY_DB_PATH=/data/study.db`,
-put it behind HTTPS (a managed platform gives you this for free; on a bare VM,
-put Caddy or nginx in front for the TLS cert). Minimum: 512MB RAM, 1 shared
-CPU — this app does essentially no computation, it's I/O to SQLite and static
-file serving.
+That's it — Caddy automatically requests and renews a Let's Encrypt
+certificate for your domain and reverse-proxies to the app. The app's own
+port never gets exposed to the internet directly (see `docker-compose.yml`);
+only Caddy's 80/443 are public. Your site is live at `https://your-domain`.
+Send Prolific participants to `https://your-domain/?PROLIFIC_PID={{%PROLIFIC_PID%}}`.
+
+**Updating later**: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+
+### Managed alternatives (less setup, but tied to one vendor's dashboard)
+
+Render, Railway, and Fly.io can all build straight from this repo's
+`Dockerfile` with a few clicks and give you free HTTPS without touching a VM
+at all — worth it if you don't want to manage a server, at the cost of being
+locked into that platform's account/billing rather than a portable VM. Each
+needs a persistent volume/disk mounted at `/data` (where `STUDY_DB_PATH`
+points inside the container) so responses survive redeploys.
 
 ### Before going live
 
-- Set `STUDY_ADMIN_TOKEN` to a real random value — the default is `change-me`.
-- Set `STUDY_CORS_ORIGINS` to your real domain (multiple origins if you also
-  keep a staging URL).
-- Set `STUDY_VIDEO_BASE_URL` once clips are on S3/CloudFront.
-- Back up `study.db` periodically during data collection (`fly ssh sftp get
-  /data/study.db` on Fly, or just copy the volume off a VM) — it's your only
-  copy of participant responses until you export.
+- Set `STUDY_ADMIN_TOKEN` to a real random value (`openssl rand -hex 16`) —
+  the default is `change-me`.
+- Set `STUDY_CORS_ORIGINS` to your real domain.
+- Set `STUDY_VIDEO_BASE_URL` once real clips are on S3/CloudFront — don't
+  commit real stimulus footage to git the way the small placeholder clips are;
+  large binary files bloat the repo permanently even if later deleted.
+- Back up `/data/study.db` periodically during data collection (e.g. `docker
+  compose cp app:/data/study.db ./backup.db`) — it's your only copy of
+  participant responses until you export.
+- For ownership handover (see below), do this from a GitHub Organization the
+  next maintainer already has access to, not your personal account.

@@ -3,6 +3,5 @@ frontend/dist
 backend/study.db
 backend/study.db-wal
 backend/study.db-shm
-backend/media/*.mp4
 __pycache__
 *.pyc
